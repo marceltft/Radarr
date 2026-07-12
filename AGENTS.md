@@ -6,14 +6,14 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Build & test (backend)
 
-- Requires the .NET SDK version pinned in `global.json` (currently 8.0.421).
+- Requires the .NET SDK version pinned in `global.json` (currently 10.0.405).
 - Always build via the solution: `dotnet build src/Radarr.sln`. Building an
   individual `.csproj` fails with hundreds of SA1200 StyleCop errors because
   `src/Directory.Build.props` references `$(SolutionDir)stylecop.json`, and
   `$(SolutionDir)` is only defined for solution builds.
 - For the same reason, run tests against already-built binaries:
   `dotnet test src/NzbDrone.Core.Test/Radarr.Core.Test.csproj --no-build --filter "FullyQualifiedName~<FixtureName>"`.
-  Test assemblies land in `_tests/net8.0/`.
+  Test assemblies land in `_tests/net10.0/`.
 
 ## Build & lint (frontend)
 

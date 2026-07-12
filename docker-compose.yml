@@ -1,0 +1,14 @@
+# Throwaway local test stack for this branch — config lives in a named
+# volume; `docker compose down -v` wipes everything. See TESTING.md.
+services:
+  radarr-test:
+    build: .
+    image: radarr-latest-x2-test
+    container_name: radarr-latest-x2-test
+    ports:
+      - "7878:7878"
+    volumes:
+      - radarr-test-config:/config
+
+volumes:
+  radarr-test-config:
