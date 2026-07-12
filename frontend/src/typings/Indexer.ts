@@ -10,6 +10,7 @@ interface Indexer extends Provider {
   protocol: DownloadProtocol;
   priority: number;
   downloadClientId: number;
+  exclusiveForTags: boolean;
   tags: number[];
 }
 

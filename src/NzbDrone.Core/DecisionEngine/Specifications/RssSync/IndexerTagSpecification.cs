@@ -49,6 +49,15 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 return DownloadSpecDecision.Reject(DownloadRejectionReason.NoMatchingTag, "Movie tags do not match any of the indexer tags");
             }
 
+            // If an enabled indexer is exclusive for its tags and matches the movie, only tag-matching indexers may be used for it
+            if (indexerTags.Intersect(subject.Movie.Tags).Empty() &&
+                _indexerFactory.All().Any(d => d.Enable && d.ExclusiveForTags && d.Tags.Intersect(subject.Movie.Tags).Any()))
+            {
+                _logger.Debug("Movie {0} is restricted to indexers with matching tags by an exclusive indexer. Indexer {1} has no matching tags. Rejecting", subject.Movie, subject.Release.Indexer);
+
+                return DownloadSpecDecision.Reject(DownloadRejectionReason.NoMatchingTag, "Movie is restricted to indexers with matching tags by an exclusive indexer");
+            }
+
             return DownloadSpecDecision.Accept();
         }
     }
