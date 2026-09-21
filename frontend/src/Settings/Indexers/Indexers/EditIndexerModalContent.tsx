@@ -72,6 +72,7 @@ function EditIndexerModalContent({
     priority,
     protocol,
     downloadClientId,
+    exclusiveForTags,
   } = item;
 
   const handleInputChange = useCallback(
@@ -254,6 +255,18 @@ function EditIndexerModalContent({
                 name="tags"
                 helpText={translate('IndexerTagMovieHelpText')}
                 {...tags}
+                onChange={handleInputChange}
+              />
+            </FormGroup>
+
+            <FormGroup>
+              <FormLabel>{translate('IndexerExclusiveForTags')}</FormLabel>
+
+              <FormInputGroup
+                type={inputTypes.CHECK}
+                name="exclusiveForTags"
+                helpText={translate('IndexerExclusiveForTagsHelpText')}
+                {...exclusiveForTags}
                 onChange={handleInputChange}
               />
             </FormGroup>

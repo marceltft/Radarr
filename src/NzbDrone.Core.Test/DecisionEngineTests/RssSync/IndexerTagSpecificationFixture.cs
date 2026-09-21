@@ -41,6 +41,11 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
                 .Setup(m => m.Get(1))
                 .Returns(_fakeIndexerDefinition);
 
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(() => new List<IndexerDefinition> { _fakeIndexerDefinition });
+
             _specification = Mocker.Resolve<IndexerTagSpecification>();
 
             _fakeMovie = Builder<Movie>.CreateNew()
@@ -103,6 +108,126 @@ namespace NzbDrone.Core.Test.DecisionEngineTests.RssSync
             _fakeMovie.Tags = new HashSet<int> { 123, 789 };
 
             _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void movie_with_tag_matching_exclusive_indexer_should_reject_release_from_untagged_indexer()
+        {
+            var exclusiveIndexerDefinition = new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 123 },
+                ExclusiveForTags = true,
+                EnableRss = true
+            };
+
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(new List<IndexerDefinition> { _fakeIndexerDefinition, exclusiveIndexerDefinition });
+
+            _fakeIndexerDefinition.Tags = new HashSet<int>();
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void movie_with_tag_matching_exclusive_indexer_should_accept_release_from_exclusive_indexer()
+        {
+            _fakeIndexerDefinition.Tags = new HashSet<int> { 123 };
+            _fakeIndexerDefinition.ExclusiveForTags = true;
+            _fakeIndexerDefinition.EnableRss = true;
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void movie_with_tag_matching_exclusive_indexer_should_accept_release_from_other_indexer_with_matching_tags()
+        {
+            var exclusiveIndexerDefinition = new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 123 },
+                ExclusiveForTags = true,
+                EnableRss = true
+            };
+
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(new List<IndexerDefinition> { _fakeIndexerDefinition, exclusiveIndexerDefinition });
+
+            _fakeIndexerDefinition.Tags = new HashSet<int> { 123 };
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void movie_without_matching_tag_should_accept_release_from_untagged_indexer_when_exclusive_indexer_exists()
+        {
+            var exclusiveIndexerDefinition = new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 456 },
+                ExclusiveForTags = true,
+                EnableRss = true
+            };
+
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(new List<IndexerDefinition> { _fakeIndexerDefinition, exclusiveIndexerDefinition });
+
+            _fakeIndexerDefinition.Tags = new HashSet<int>();
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void movie_with_matching_tag_should_accept_release_from_untagged_indexer_when_exclusive_flag_is_off()
+        {
+            var taggedIndexerDefinition = new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 123 },
+                ExclusiveForTags = false,
+                EnableRss = true
+            };
+
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(new List<IndexerDefinition> { _fakeIndexerDefinition, taggedIndexerDefinition });
+
+            _fakeIndexerDefinition.Tags = new HashSet<int>();
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeTrue();
+        }
+
+        [Test]
+        public void movie_with_tag_matching_disabled_exclusive_indexer_should_accept_release_from_untagged_indexer()
+        {
+            var exclusiveIndexerDefinition = new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 123 },
+                ExclusiveForTags = true
+            };
+
+            Mocker
+                .GetMock<IIndexerFactory>()
+                .Setup(m => m.All())
+                .Returns(new List<IndexerDefinition> { _fakeIndexerDefinition, exclusiveIndexerDefinition });
+
+            _fakeIndexerDefinition.Tags = new HashSet<int>();
+            _fakeMovie.Tags = new HashSet<int> { 123 };
+
+            _specification.IsSatisfiedBy(_parseResultMulti, new MovieSearchCriteria()).Accepted.Should().BeTrue();
         }
 
         [Test]

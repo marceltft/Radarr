@@ -1,0 +1,27 @@
+# Test image for building and running Radarr from this checkout.
+# Not the official Radarr image (use linuxserver/radarr or hotio/radarr in
+# production) — this exists so branch features can be tried locally in an
+# isolated container. See TESTING.md.
+
+FROM node:22 AS ui
+WORKDIR /src
+COPY package.json yarn.lock tsconfig.json ./
+RUN yarn install --frozen-lockfile --network-timeout 600000
+COPY frontend ./frontend
+RUN yarn build
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend
+WORKDIR /src
+COPY global.json ./
+COPY Logo ./Logo
+COPY src ./src
+# Analyzers are disabled to speed up the test build; CI still runs them.
+RUN dotnet build src/Radarr.sln -c Release -p:EnableAnalyzers=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app/radarr
+COPY --from=backend /src/_output/net8.0 ./
+COPY --from=ui /src/_output/UI ./UI
+EXPOSE 7878
+VOLUME /config
+ENTRYPOINT ["./Radarr", "-nobrowser", "-data=/config"]
