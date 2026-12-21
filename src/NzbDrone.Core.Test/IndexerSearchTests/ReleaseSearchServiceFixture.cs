@@ -31,6 +31,10 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
                   .Setup(s => s.AutomaticSearchEnabled(true))
                   .Returns(new List<IIndexer> { _mockIndexer.Object });
 
+            Mocker.GetMock<IIndexerFactory>()
+                  .Setup(s => s.All())
+                  .Returns(() => new List<IndexerDefinition> { (IndexerDefinition)_mockIndexer.Object.Definition });
+
             Mocker.GetMock<IMakeDownloadDecision>()
                 .Setup(s => s.GetSearchDecision(It.IsAny<List<Parser.Model.ReleaseInfo>>(), It.IsAny<SearchCriteriaBase>()))
                 .Returns(new List<DownloadDecision>());
@@ -50,13 +54,35 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
 
         private List<SearchCriteriaBase> WatchForSearchCriteria()
         {
+            return WatchForSearchCriteria(_mockIndexer);
+        }
+
+        private List<SearchCriteriaBase> WatchForSearchCriteria(Mock<IIndexer> mockIndexer)
+        {
             var result = new List<SearchCriteriaBase>();
 
-            _mockIndexer.Setup(v => v.Fetch(It.IsAny<MovieSearchCriteria>()))
+            mockIndexer.Setup(v => v.Fetch(It.IsAny<MovieSearchCriteria>()))
                 .Callback<MovieSearchCriteria>(s => result.Add(s))
                 .Returns(Task.FromResult<IList<Parser.Model.ReleaseInfo>>(new List<Parser.Model.ReleaseInfo>()));
 
             return result;
+        }
+
+        private Mock<IIndexer> CreateExtraIndexer(IndexerDefinition definition)
+        {
+            var mockIndexer = new Mock<IIndexer>();
+            mockIndexer.SetupGet(s => s.Definition).Returns(definition);
+            mockIndexer.SetupGet(s => s.SupportsSearch).Returns(true);
+
+            Mocker.GetMock<IIndexerFactory>()
+                  .Setup(s => s.AutomaticSearchEnabled(true))
+                  .Returns(new List<IIndexer> { _mockIndexer.Object, mockIndexer.Object });
+
+            Mocker.GetMock<IIndexerFactory>()
+                  .Setup(s => s.All())
+                  .Returns(() => new List<IndexerDefinition> { (IndexerDefinition)_mockIndexer.Object.Definition, definition });
+
+            return mockIndexer;
         }
 
         [Test]
@@ -128,6 +154,84 @@ namespace NzbDrone.Core.Test.IndexerSearchTests
             var criteria = allCriteria.OfType<MovieSearchCriteria>().ToList();
 
             criteria.Count.Should().Be(1);
+        }
+
+        [Test]
+        public async Task Tags_ExclusiveIndexerTagsMatchMovie_UntaggedIndexerNotIncluded()
+        {
+            var exclusiveIndexer = CreateExtraIndexer(new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 3 },
+                ExclusiveForTags = true,
+                EnableAutomaticSearch = true
+            });
+
+            _movie = Builder<Movie>.CreateNew()
+                .With(v => v.Monitored = true)
+                .With(v => v.Tags = new HashSet<int> { 3 })
+                .Build();
+
+            Mocker.GetMock<IMovieService>()
+                .Setup(v => v.GetMovie(_movie.Id))
+                .Returns(_movie);
+
+            var untaggedCriteria = WatchForSearchCriteria();
+            var exclusiveCriteria = WatchForSearchCriteria(exclusiveIndexer);
+
+            await Subject.MovieSearch(_movie, true, false);
+
+            untaggedCriteria.OfType<MovieSearchCriteria>().Should().BeEmpty();
+            exclusiveCriteria.OfType<MovieSearchCriteria>().Should().HaveCount(1);
+        }
+
+        [Test]
+        public async Task Tags_ExclusiveIndexerTagsDoNotMatchMovie_UntaggedIndexerIncluded()
+        {
+            var exclusiveIndexer = CreateExtraIndexer(new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 3 },
+                ExclusiveForTags = true,
+                EnableAutomaticSearch = true
+            });
+
+            var untaggedCriteria = WatchForSearchCriteria();
+            var exclusiveCriteria = WatchForSearchCriteria(exclusiveIndexer);
+
+            await Subject.MovieSearch(_movie, true, false);
+
+            untaggedCriteria.OfType<MovieSearchCriteria>().Should().HaveCount(1);
+            exclusiveCriteria.OfType<MovieSearchCriteria>().Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task Tags_TaggedIndexerNotExclusive_UntaggedIndexerIncluded()
+        {
+            var taggedIndexer = CreateExtraIndexer(new IndexerDefinition
+            {
+                Id = 2,
+                Tags = new HashSet<int> { 3 },
+                ExclusiveForTags = false,
+                EnableAutomaticSearch = true
+            });
+
+            _movie = Builder<Movie>.CreateNew()
+                .With(v => v.Monitored = true)
+                .With(v => v.Tags = new HashSet<int> { 3 })
+                .Build();
+
+            Mocker.GetMock<IMovieService>()
+                .Setup(v => v.GetMovie(_movie.Id))
+                .Returns(_movie);
+
+            var untaggedCriteria = WatchForSearchCriteria();
+            var taggedCriteria = WatchForSearchCriteria(taggedIndexer);
+
+            await Subject.MovieSearch(_movie, true, false);
+
+            untaggedCriteria.OfType<MovieSearchCriteria>().Should().HaveCount(1);
+            taggedCriteria.OfType<MovieSearchCriteria>().Should().HaveCount(1);
         }
 
         [Test]

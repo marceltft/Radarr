@@ -7,10 +7,21 @@ const fuseOptions = {
   ignoreLocation: true,
   threshold: 0.3,
   minMatchCharLength: 1,
-  keys: ['title', 'alternateTitles.title', 'tmdbId', 'imdbId', 'tags.label'],
+  keys: [
+    'title',
+    'originalTitle',
+    'year',
+    'alternateTitles.title',
+    'tmdbId',
+    'imdbId',
+    'tags.label',
+  ],
 };
 
-function getSuggestions(movies: SuggestedMovie[], value: string) {
+let movies: SuggestedMovie[] = [];
+let fuse: Fuse<SuggestedMovie> | null = null;
+
+function getSuggestions(value: string) {
   const limit = 10;
   let suggestions = [];
 
@@ -35,7 +46,7 @@ function getSuggestions(movies: SuggestedMovie[], value: string) {
       }
     }
   } else {
-    const fuse = new Fuse(movies, fuseOptions);
+    fuse ??= new Fuse(movies, fuseOptions);
     suggestions = fuse.search(value, { limit });
   }
 
@@ -47,9 +58,15 @@ onmessage = function (e) {
     return;
   }
 
-  const { movies, value } = e.data;
+  if ('movies' in e.data) {
+    movies = e.data.movies;
+    fuse = null;
+    return;
+  }
 
-  const suggestions = getSuggestions(movies, value);
+  const { value } = e.data;
+
+  const suggestions = getSuggestions(value);
 
   const results = {
     value,

@@ -3,7 +3,6 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Indexers;
-using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
@@ -22,7 +21,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
         public SpecificationPriority Priority => SpecificationPriority.Default;
         public RejectionType Type => RejectionType.Permanent;
 
-        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteMovie subject, SearchCriteriaBase searchCriteria)
+        public virtual DownloadSpecDecision IsSatisfiedBy(RemoteMovie subject, ReleaseDecisionInformation information)
         {
             if (subject.Release == null || subject.Movie?.Tags == null || subject.Release.IndexerId == 0)
             {
@@ -48,6 +47,15 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
                 _logger.Debug("Indexer {0} has tags. None of these are present on movie {1}. Rejecting", subject.Release.Indexer, subject.Movie);
 
                 return DownloadSpecDecision.Reject(DownloadRejectionReason.NoMatchingTag, "Movie tags do not match any of the indexer tags");
+            }
+
+            // If an enabled indexer is exclusive for its tags and matches the movie, only tag-matching indexers may be used for it
+            if (indexerTags.Intersect(subject.Movie.Tags).Empty() &&
+                _indexerFactory.All().Any(d => d.Enable && d.ExclusiveForTags && d.Tags.Intersect(subject.Movie.Tags).Any()))
+            {
+                _logger.Debug("Movie {0} is restricted to indexers with matching tags by an exclusive indexer. Indexer {1} has no matching tags. Rejecting", subject.Movie, subject.Release.Indexer);
+
+                return DownloadSpecDecision.Reject(DownloadRejectionReason.NoMatchingTag, "Movie is restricted to indexers with matching tags by an exclusive indexer");
             }
 
             return DownloadSpecDecision.Accept();

@@ -81,7 +81,8 @@ namespace NzbDrone.Core.Organizer
             { "tib", "bod" },
             { "wel", "cym" },
             { "khk", "mon" },
-            { "mvf", "mon" }
+            { "mvf", "mon" },
+            { "mol", "ron" },
         }.ToImmutableDictionary();
 
         public static readonly ImmutableArray<string> BadCharacters = ImmutableArray.Create("\\", "/", "<", ">", "?", "*", "|", "\"");
@@ -381,10 +382,10 @@ namespace NzbDrone.Core.Organizer
             var sceneName = movieFile.GetSceneOrFileName();
 
             var videoCodec = MediaInfoFormatter.FormatVideoCodec(movieFile.MediaInfo, sceneName) ?? string.Empty;
-            var audioCodec = MediaInfoFormatter.FormatAudioCodec(movieFile.MediaInfo, sceneName) ?? string.Empty;
-            var audioChannels = MediaInfoFormatter.FormatAudioChannels(movieFile.MediaInfo);
-            var audioLanguages = movieFile.MediaInfo.AudioLanguages ?? new List<string>();
-            var subtitles = movieFile.MediaInfo.Subtitles ?? new List<string>();
+            var audioCodec = MediaInfoFormatter.FormatAudioCodec(movieFile.MediaInfo.PrimaryAudioStream, sceneName) ?? string.Empty;
+            var audioChannels = MediaInfoFormatter.FormatAudioChannels(movieFile.MediaInfo.PrimaryAudioStream);
+            var audioLanguages = movieFile.MediaInfo.AudioStreams?.Select(l => l.Language).ToList() ?? [];
+            var subtitles = movieFile.MediaInfo.SubtitleStreams?.Select(l => l.Language).ToList() ?? [];
 
             var videoBitDepth = movieFile.MediaInfo.VideoBitDepth > 0 ? movieFile.MediaInfo.VideoBitDepth.ToString() : 8.ToString();
             var audioChannelsFormatted = audioChannels > 0 ?
@@ -529,11 +530,11 @@ namespace NzbDrone.Core.Organizer
             }
         }
 
-        private string GetEditionToken(MovieFile movieFile)
+        private static string GetEditionToken(MovieFile movieFile)
         {
             var edition = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(movieFile.Edition.ToLowerInvariant());
 
-            edition = Regex.Replace(edition, @"((?:\b|_)\d{1,3}(?:st|th|rd|nd)(?:\b|_))", match => match.Groups[1].Value.ToLowerInvariant(), RegexOptions.IgnoreCase);
+            edition = Regex.Replace(edition, @"((?:\b|_)\d{1,3}(?:st|th|rd|nd|mm)(?:\b|_))", match => match.Groups[1].Value.ToLowerInvariant(), RegexOptions.IgnoreCase);
             edition = Regex.Replace(edition, @"((?:\b|_)(?:IMAX|3D|SDR|HDR|DV)(?:\b|_))", match => match.Groups[1].Value.ToUpperInvariant(), RegexOptions.IgnoreCase);
 
             return edition;
@@ -546,7 +547,7 @@ namespace NzbDrone.Core.Organizer
                 return;
             }
 
-            var schemaRevision = movieFile.MediaInfo != null ? movieFile.MediaInfo.SchemaRevision : 0;
+            var schemaRevision = movieFile.MediaInfo?.SchemaRevision ?? 0;
             var matches = TitleRegex.Matches(pattern);
 
             var shouldUpdateMediaInfo = matches.Cast<Match>()

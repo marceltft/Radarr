@@ -28,7 +28,7 @@ export const defaultState = {
   view: 'posters',
 
   posterOptions: {
-    detailedProgressBar: false,
+    detailedProgressBar: true,
     size: 'large',
     showTitle: false,
     showMonitored: true,
@@ -46,7 +46,7 @@ export const defaultState = {
   },
 
   overviewOptions: {
-    detailedProgressBar: false,
+    detailedProgressBar: true,
     size: 'medium',
     showMonitored: true,
     showStudio: true,
@@ -236,6 +236,12 @@ export const defaultState = {
       isVisible: false
     },
     {
+      name: 'movieFileQualities',
+      label: () => translate('MovieFileQualities'),
+      isSortable: false,
+      isVisible: false
+    },
+    {
       name: 'tags',
       label: () => translate('Tags'),
       isSortable: true,
@@ -372,6 +378,12 @@ export const defaultState = {
 
         return groupList.sort(sortByProp('name'));
       }
+    },
+    {
+      name: 'movieFileQualities',
+      label: () => translate('MovieFileQualities'),
+      type: filterBuilderTypes.ARRAY,
+      valueType: filterBuilderValueTypes.QUALITY
     },
     {
       name: 'status',

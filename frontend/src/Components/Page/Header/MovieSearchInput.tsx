@@ -43,6 +43,7 @@ export interface SuggestedMovie
   extends Pick<
     Movie,
     | 'title'
+    | 'originalTitle'
     | 'year'
     | 'titleSlug'
     | 'sortTitle'
@@ -77,6 +78,7 @@ function createUnoptimizedSelector() {
       return allMovies.map((movie): SuggestedMovie => {
         const {
           title,
+          originalTitle,
           year,
           titleSlug,
           sortTitle,
@@ -89,6 +91,7 @@ function createUnoptimizedSelector() {
 
         return {
           title,
+          originalTitle,
           year,
           titleSlug,
           sortTitle,
@@ -175,15 +178,10 @@ function MovieSearchInput() {
         setSuggestions(suggestions);
         setRequestLoading(true);
 
-        const payload = {
-          value: requestValue,
-          movies,
-        };
-
-        worker.current?.postMessage(payload);
+        worker.current?.postMessage({ value: requestValue.current });
       }
     },
-    [movies]
+    []
   );
 
   const requestSuggestions = useDebouncedCallback((value: string) => {
@@ -195,12 +193,7 @@ function MovieSearchInput() {
     setRequestLoading(true);
 
     if (!requestLoading) {
-      const payload = {
-        value,
-        movies,
-      };
-
-      worker.current?.postMessage(payload);
+      worker.current?.postMessage({ value });
     }
   }, 250);
 
@@ -404,6 +397,10 @@ function MovieSearchInput() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    worker.current?.postMessage({ movies });
+  }, [movies]);
 
   useEffect(() => {
     worker.current?.addEventListener(
